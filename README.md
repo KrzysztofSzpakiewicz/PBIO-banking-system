@@ -14,6 +14,82 @@ Aplikacja będzie symulatorem bankowości internetowej przeznaczonym dla osób c
 
 Szczegółowe wymagania funkcjonalne i bezpieczeństwa: [REQUIREMENTS.md](REQUIREMENTS.md).
 
+## Szybki start — jedno polecenie
+
+Na nowym komputerze potrzebny jest **uruchomiony Docker z Docker Compose v2.20+**
+(np. Docker Desktop na macOS/Windows lub Docker Engine z Compose na Ubuntu).
+Nie trzeba instalować Node.js, npm ani PostgreSQL. Na Windows polecenia można
+wykonać w PowerShell. Pierwsze uruchomienie wymaga internetu do pobrania obrazów,
+pakietów npm i fontów; budowanie aplikacji może potrwać kilka minut.
+
+Po pobraniu repozytorium przejdź do jego katalogu i wykonaj:
+
+```bash
+docker compose up --build -d --wait
+```
+
+Nie trzeba kopiować ani edytować `.env`: Compose ma domyślną konfigurację lokalnego
+demo. Jeśli `.env` już istnieje, jego ustawienia bazy i portów są zachowane.
+Polecenie buduje obrazy, uruchamia bazę, czeka na jej gotowość, uruchamia API,
+a następnie obie aplikacje. Kończy się sukcesem dopiero po przejściu kontroli
+stanu wszystkich usług; błąd budowania lub kontroli stanu daje kod wyjścia różny od zera.
+
+| Usługa | Adres domyślny |
+|---|---|
+| Aplikacja klienta | http://localhost:3100 |
+| Panel administratora | http://localhost:3101 |
+| API i baza — kontrola stanu | http://localhost:4000/health |
+| Status w aplikacji klienta | http://localhost:3100/status |
+
+W obecnej wersji formularz logowania jest demonstracyjny: wpisz np.
+`test@example.com` i dowolne niepuste hasło. Nie tworzy to prawdziwej sesji.
+
+Aplikacje działają w tle w trybie produkcyjnym Next.js (`standalone`), więc nie
+wymagają osobnych terminali ani ustawienia `allowedDevOrigins`. Po zmianie kodu
+uruchom ponownie to samo polecenie, aby przebudować obrazy. Docker wykorzystuje
+pamięć podręczną, w tym osobną warstwę z zależnościami. Dane PostgreSQL pozostają
+w wolumenie `pgdata` i nie są usuwane przy przebudowie.
+
+```bash
+docker compose ps
+docker compose logs --tail=100 api client admin
+docker compose down
+```
+
+`down` zatrzymuje zestaw i zachowuje bazę. **`docker compose down -v` usuwa dane
+bazy** — używaj go wyłącznie, gdy chcesz świadomie zacząć od pustej bazy.
+Kontenery mają `restart: unless-stopped`: wracają po restarcie działającego silnika
+Docker, o ile wcześniej nie zostały ręcznie zatrzymane. Na Ubuntu automatyczny
+start wymaga także uruchamiania usługi Docker razem z systemem.
+
+### Zajęte porty i istniejąca konfiguracja
+
+W razie zajętego portu utwórz `.env` z `.env.example` (jeśli go jeszcze nie ma)
+i zmień odpowiednią wartość: `CLIENT_PORT`, `ADMIN_PORT`, `API_PORT` lub `DB_PORT`.
+Nie zatrzymuj innych projektów, aby zwolnić porty. Nie zmieniaj haseł używanej już
+bazy wyłącznie przez `.env` — skrypt tworzący role działa tylko dla pustego wolumenu.
+
+W kontenerach API łączy się z `db:5432`, a aplikacje Next.js z `http://api:4000`.
+Compose buduje adresy bazy z `POSTGRES_DB`, `DB_APP_PASSWORD` i
+`DB_MIGRATOR_PASSWORD`; ignoruje hostowe `DATABASE_URL` i `MIGRATION_DATABASE_URL`
+z `.env`. Hasła używane w tych adresach muszą nadawać się do umieszczenia w URL
+(np. długie losowe ciągi liter i cyfr). Wartości `change-me` służą lokalnemu demo.
+
+Wszystkie porty są przypięte do `127.0.0.1`. Na serwerze można skierować Nginx
+na `127.0.0.1:3100` (klient) i `127.0.0.1:3101` (administrator). Ta konfiguracja
+nie instaluje Nginx ani certyfikatów. Przed przejściem z ręcznego uruchomienia
+na Compose trzeba zatrzymać dotychczasowe procesy PBIO zajmujące te porty.
+
+Baza i role powstają automatycznie przy pierwszym starcie. **Ten checkout nie ma
+jeszcze migracji tabel bankowych**: kontenery uruchamiają istniejący kod API;
+nie zastępują implementacji schematu z osobnej gałęzi. Obraz API zawiera katalog
+`db/` i dostaje `MIGRATION_DATABASE_URL` dla runnera migracji po jego dołączeniu.
+
+Jeśli Docker nie odpowiada, uruchom Docker Desktop lub usługę Docker.
+Na Ubuntu konto musi mieć dostęp do Dockera; przy konfiguracji wymagającej
+uprawnień administratora użyj `sudo docker compose ...`. Gdy któraś usługa jest
+`unhealthy`, odczytaj jej logi przez `docker compose logs --tail=100 NAZWA_USLUGI`.
+
 ## Struktura repozytorium
 
 | Ścieżka | Zawartość |
@@ -26,17 +102,19 @@ Szczegółowe wymagania funkcjonalne i bezpieczeństwa: [REQUIREMENTS.md](REQUIR
 | `docs/RAPORT-TESTOW.md` | raport z wynikami testów |
 | `test/setup.mjs`, `package.json` | wspólna konfiguracja i skrypty testów (jednostkowych i integracyjnych) |
 | `db/init/` | skrypty inicjalizujące bazę danych (role i uprawnienia) |
-| `docker-compose.yml` | baza danych PostgreSQL |
+| `docker-compose.yml` | PostgreSQL, API, klient i panel administratora |
+| `Dockerfile` | obrazy API i produkcyjne obrazy aplikacji Next.js |
+| `.dockerignore` | wykluczenie sekretów i lokalnych zależności z budowania obrazów |
 | `.env.example` | szablon konfiguracji (kopiowany do `.env`) |
 
-## Wymagania środowiskowe
+## Tryb deweloperski — wymagania środowiskowe
 
 - **Node.js ≥ 22.18** (zalecana wersja 24 LTS) – serwer korzysta z flagi `--env-file-if-exists`, a testy uruchamiają pliki `.ts` bez kompilacji
 - **npm** (instalowany razem z Node.js)
 - **Docker** z Docker Compose v2 (polecenie `docker compose`)
 - wolne porty: `3000`, `3001`, `4000`, `5432`
 
-## Instalacja
+## Instalacja do pracy nad kodem
 
 ```bash
 git clone git@github.com:KrzysztofSzpakiewicz/PBIO-banking-system.git
@@ -51,7 +129,7 @@ npm ci --prefix admin
 
 Plik `.env` przechowuje konfigurację i hasła do bazy. Jest wykluczony z repozytorium (`.gitignore`) – w repozytorium znajduje się wyłącznie szablon `.env.example`. Domyślne hasła `change-me` są przeznaczone tylko do pracy lokalnej.
 
-## Uruchomienie
+## Uruchomienie do pracy nad kodem
 
 Każde polecenie z kroków 2–4 uruchamiamy w osobnym terminalu, w katalogu głównym repozytorium.
 
@@ -93,7 +171,7 @@ docker compose down       # zatrzymanie bazy (dane zostają w wolumenie)
 docker compose down -v    # zatrzymanie i usunięcie danych – baza zostanie utworzona od nowa przy kolejnym starcie
 ```
 
-## Adresy aplikacji
+## Adresy aplikacji w trybie deweloperskim
 
 | Usługa | Adres |
 |---|---|
