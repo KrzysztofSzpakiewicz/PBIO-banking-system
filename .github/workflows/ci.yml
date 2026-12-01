@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Testy jednostkowe, integracyjne i bezpieczeństwa
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Instalacja zależności serwera
+        run: npm ci --prefix server
+
+      - name: Przygotowanie środowiska testowego
+        run: cp .env.example .env
+
+      - name: Testy jednostkowe, endpointu i bezpieczeństwa (bez bazy)
+        run: npm test
+
+      - name: Walidacja konfiguracji Docker Compose
+        run: docker compose config -q
+
+      - name: Testy integracyjne i bezpieczeństwa z PostgreSQL
+        run: npm run test:integration
+
+      - name: Zatrzymanie kontenera bazy danych
+        if: always()
+        run: docker compose down -v
+
+  web:
+    name: Lint, TypeScript i build (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [client, admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Instalacja zależności
+        run: npm ci
+
+      - name: Sprawdzenie ESLint
+        run: npm run lint
+
+      - name: Sprawdzenie typów TypeScript
+        run: npx tsc --noEmit
+
+      - name: Budowanie produkcyjne Next.js
+        run: npm run build
