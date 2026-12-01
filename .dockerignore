@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.next
+**/out
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+**/*.tsbuildinfo
+**/.DS_Store
