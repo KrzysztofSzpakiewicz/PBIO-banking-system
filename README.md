@@ -106,6 +106,7 @@ uprawnień administratora użyj `sudo docker compose ...`. Gdy któraś usługa 
 | `Dockerfile` | obrazy API i produkcyjne obrazy aplikacji Next.js |
 | `.dockerignore` | wykluczenie sekretów i lokalnych zależności z budowania obrazów |
 | `.env.example` | szablon konfiguracji (kopiowany do `.env`) |
+| `.github/workflows/ci.yml` | konfiguracja potoku ciągłej integracji (GitHub Actions) |
 
 ## Tryb deweloperski — wymagania środowiskowe
 
@@ -276,6 +277,29 @@ npm run test:all
 | `npm test --prefix server` / `npm test --prefix client` | testy jednostkowe tylko jednej części | nie |
 
 Do `npm test` wystarczą zależności z `npm ci --prefix server` (sekcja *Instalacja*). Testy integracyjne czytają dane dostępowe z `DATABASE_URL` i `MIGRATION_DATABASE_URL` w pliku `.env` (kopia `.env.example`).
+
+## Ciągła integracja (CI)
+
+- **Narzędzie:** GitHub Actions
+- **Plik konfiguracyjny:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+- **Zdarzenia uruchamiające potok:** `push`, `pull_request` (dla wszystkich gałęzi) oraz ręcznie przez `workflow_dispatch`
+- **Uprawnienia:** tylko odczyt zawartości repozytorium (`permissions: contents: read`)
+
+Po każdym wypchnięciu zmian (`push`) lub utworzeniu/zaktualizowaniu Pull Requesta uruchamiane są równolegle dwa zadania (*jobs*) na środowisku `ubuntu-latest` z Node.js 24:
+
+1. **`tests` (Testy jednostkowe, integracyjne i bezpieczeństwa):**
+   - pobiera kod repozytorium (`actions/checkout`) i instaluje zależności serwera (`npm ci --prefix server`),
+   - przygotowuje konfigurację środowiska testowego (`cp .env.example .env`),
+   - uruchamia testy jednostkowe, test endpointu i scenariusz bezpieczeństwa API (`npm test`),
+   - waliduje konfigurację `docker-compose.yml` (`docker compose config -q`),
+   - uruchamia kontener PostgreSQL 17 ze skryptem `db/init/01-roles.sh` oraz wykonuje testy integracyjne i scenariusz bezpieczeństwa bazy danych (`npm run test:integration`),
+   - po zakończeniu zawsze sprząta kontener i wolumen testowy (`docker compose down -v`).
+
+2. **`web` (Lint, TypeScript i build dla `client` oraz `admin`):**
+   - w macierzy dla `client/` i `admin/` instaluje zależności (`npm ci`),
+   - uruchamia sprawdzenie reguł lintera (`npm run lint`), kontrolę typów (`npx tsc --noEmit`) oraz produkcyjne budowanie aplikacji Next.js (`npm run build`).
+
+Jeśli którykolwiek test, kontrola typów, linter lub budowanie zakończy się błędem, potok kończy się niepowodzeniem i blokuje informację o poprawności zmian w Pull Requeście.
 
 ### Zakres testów
 
