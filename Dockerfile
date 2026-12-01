@@ -27,7 +27,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY --from=web-deps /app/node_modules ./node_modules
 COPY ${APP}/ ./
-RUN npm run build
+RUN rm -rf test && npm run build
 
 FROM node:24-bookworm-slim AS web
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
