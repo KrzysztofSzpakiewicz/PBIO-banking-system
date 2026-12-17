@@ -5,6 +5,7 @@ out/
 dist/
 coverage/
 *.tsbuildinfo
+.semgrep-rules/
 
 # Lokalne zmienne i sekrety
 .env
