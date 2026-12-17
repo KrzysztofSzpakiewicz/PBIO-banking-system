@@ -1,0 +1,10 @@
+# Narzędzia do kontroli bezpieczeństwa projektu.
+# Instalacja (Python >= 3.10, najlepiej w środowisku wirtualnym):
+#   pip install -r requirements-security.txt
+
+# Linter bezpieczeństwa (SAST): npm run security:lint
+# Wersja reguł (commit semgrep/semgrep-rules) jest przypięta w scripts/security-lint.mjs.
+semgrep==1.189.0
+
+# SCA: npm audit – część npm, instalowanego razem z Node.js, a nie przez pip.
+# Wersja: Node.js 24 LTS z dołączonym npm 11 (ta sama linia Node.js co w CI).

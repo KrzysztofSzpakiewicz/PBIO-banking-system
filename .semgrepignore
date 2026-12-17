@@ -1,0 +1,8 @@
+# Własna lista zastępuje domyślną Semgrepa, która pomija katalogi test/ –
+# testy też są skanowane (np. pod kątem sekretów).
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.semgrep-rules/
