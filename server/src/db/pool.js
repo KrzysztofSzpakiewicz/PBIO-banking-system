@@ -20,6 +20,8 @@ async function checkConnection() {
 }
 
 // zawsze zapytania parametryzowane ($1, $2...), nigdy sklejanie stringów
+// Fałszywy alarm: funkcja niczego nie skleja, tylko przekazuje treść zapytania i osobno jego parametry.
+// nosemgrep: node-postgres-sqli
 const query = (text, params) => pool.query(text, params);
 
 module.exports = { pool, query, checkConnection };

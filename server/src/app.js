@@ -24,6 +24,9 @@ function sendError(res, status) {
  * @param {number} [options.healthTimeoutMs] limit czasu sprawdzenia bazy, domyślnie 2000 ms
  */
 function createApp({ checkDatabase, healthTimeoutMs }) {
+  // Fałszywy alarm: API nie ma logowania, sesji ani ciasteczek, więc nie ma czego wykorzystać w ataku CSRF.
+  // Do ponownej oceny razem z uwierzytelnianiem (#20) – wtedy usunąć wyciszenie.
+  // nosemgrep: express-check-csurf-middleware-usage
   const app = express();
 
   app.disable("x-powered-by");
@@ -52,7 +55,7 @@ function createApp({ checkDatabase, healthTimeoutMs }) {
   app.use((err, req, res, next) => {
     const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
     if (status >= 500) {
-      console.error(`Nieobsłużony błąd ${req.method} ${req.path}:`, err);
+      console.error("Nieobsłużony błąd %s %s:", req.method, req.path, err);
     }
     if (res.headersSent) {
       // Odpowiedź jest już w trakcie wysyłania — domyślna obsługa Express zamknie połączenie.
