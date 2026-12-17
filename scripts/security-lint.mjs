@@ -71,10 +71,28 @@ function findSecurityDirs(dir) {
     });
 }
 
+function hasSemgrep() {
+  return !spawnSync("semgrep", ["--help"], { stdio: "ignore" }).error;
+}
+
+// Na Windowsie pip często instaluje programy w katalogu Scripts, którego nie ma w PATH.
+// Pytamy więc Pythona o jego katalogi i dopisujemy je do PATH na czas działania skryptu.
+function addPythonScriptsToPath() {
+  const code =
+    "import sysconfig as s; print(s.get_path('scripts')); print(s.get_path('scripts', s.get_preferred_scheme('user')))";
+  for (const python of ["python", "py", "python3"]) {
+    const { status, stdout } = spawnSync(python, ["-c", code], { encoding: "utf8" });
+    if (status !== 0) continue;
+    const dirs = stdout.split(/\r?\n/).filter(Boolean);
+    process.env.PATH = [...dirs, process.env.PATH].join(path.delimiter);
+    if (hasSemgrep()) return;
+  }
+}
+
 // Sprawdzenie przed pobieraniem reguł, żeby brak Semgrepa był widoczny od razu.
-const check = spawnSync("semgrep", ["--help"], { stdio: "ignore" });
-if (check.error?.code === "ENOENT") {
-  fail("Nie znaleziono Semgrepa. Zainstaluj go: pip install -r requirements-security.txt");
+if (!hasSemgrep()) addPythonScriptsToPath();
+if (!hasSemgrep()) {
+  fail("Nie znaleziono Semgrepa. Zainstaluj go: python -m pip install -r requirements-security.txt");
 }
 
 downloadRules();
