@@ -297,7 +297,7 @@ Semgrep instaluje się poleceniem `pip install -r requirements-security.txt`. Sk
 - **Zdarzenia uruchamiające potok:** `push`, `pull_request` (dla wszystkich gałęzi) oraz ręcznie przez `workflow_dispatch`
 - **Uprawnienia:** tylko odczyt zawartości repozytorium (`permissions: contents: read`)
 
-Po każdym wypchnięciu zmian (`push`) lub utworzeniu/zaktualizowaniu Pull Requesta uruchamiane są równolegle dwa zadania (*jobs*) na środowisku `ubuntu-latest` z Node.js 24:
+Po każdym wypchnięciu zmian (`push`) lub utworzeniu/zaktualizowaniu Pull Requesta uruchamiane są równolegle trzy zadania (*jobs*) na środowisku `ubuntu-latest` z Node.js 24:
 
 1. **`tests` (Testy jednostkowe, integracyjne i bezpieczeństwa):**
    - pobiera kod repozytorium (`actions/checkout`) i instaluje zależności serwera (`npm ci --prefix server`),
@@ -311,7 +311,15 @@ Po każdym wypchnięciu zmian (`push`) lub utworzeniu/zaktualizowaniu Pull Reque
    - w macierzy dla `client/` i `admin/` instaluje zależności (`npm ci`),
    - uruchamia sprawdzenie reguł lintera (`npm run lint`), kontrolę typów (`npx tsc --noEmit`) oraz produkcyjne budowanie aplikacji Next.js (`npm run build`).
 
-Jeśli którykolwiek test, kontrola typów, linter lub budowanie zakończy się błędem, potok kończy się niepowodzeniem i blokuje informację o poprawności zmian w Pull Requeście.
+3. **`security` (Kontrola bezpieczeństwa):**
+   - instaluje narzędzia z `requirements-security.txt` (Semgrep, Python 3.12),
+   - uruchamia linter bezpieczeństwa (`npm run security:lint`) na całym repozytorium,
+   - uruchamia skanowanie zależności `server`, `client` i `admin` (`npm run security:sca`),
+   - kończy się błędem, gdy Semgrep zgłosi problem lub `npm audit` przekroczy próg (produkcyjne ≥ moderate, deweloperskie ≥ high).
+
+   Zadanie działa przy każdym `push`, `pull_request` i `workflow_dispatch`, tak jak pozostałe. Szczegóły: sekcja *Kontrola bezpieczeństwa*.
+
+Jeśli którykolwiek test, kontrola typów, linter, kontrola bezpieczeństwa lub budowanie zakończy się błędem, potok kończy się niepowodzeniem i blokuje informację o poprawności zmian w Pull Requeście.
 
 ### Zakres testów
 
