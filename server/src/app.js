@@ -69,6 +69,3 @@ function createApp({ checkDatabase, healthTimeoutMs }) {
 }
 
 module.exports = { createApp };
-
-// CELOWY BŁĄD TESTOWY (nie scalać): niebezpieczne eval na danych z żądania
-app.get("/unsafe", (req, res) => res.send(String(eval(req.query.x))));
