@@ -278,6 +278,18 @@ npm run test:all
 
 Do `npm test` wystarczą zależności z `npm ci --prefix server` (sekcja *Instalacja*). Testy integracyjne czytają dane dostępowe z `DATABASE_URL` i `MIGRATION_DATABASE_URL` w pliku `.env` (kopia `.env.example`).
 
+## Kontrola bezpieczeństwa
+
+| Kontrola | Narzędzie | Polecenie | Co analizuje |
+|---|---|---|---|
+| Linter bezpieczeństwa (SAST) | Semgrep (wersja w `requirements-security.txt`) | `npm run security:lint` | kod, Dockerfile, Compose i workflow GitHub Actions |
+| Skanowanie zależności (SCA) | `npm audit` (część npm) | `npm run security:sca` | zależności `server`, `client` i `admin` (`package-lock.json`) |
+| Obie kontrole | | `npm run security` | |
+
+Semgrep instaluje się poleceniem `pip install -r requirements-security.txt`. Skan SCA nie wymaga dodatkowych narzędzi, ale wymaga internetu (baza podatności npm).
+
+**Próg SCA:** skan kończy się błędem (kod wyjścia 1), gdy znajdzie podatność w zależnościach produkcyjnych o poziomie od `moderate` lub w deweloperskich od `high`. Zależności produkcyjne trafiają do obrazów Dockera, dlatego próg jest dla nich niższy. Opcja `-- --report` wypisuje także podatności poniżej progu. Wyniki i decyzje: [docs/RAPORT-BEZPIECZENSTWA.md](docs/RAPORT-BEZPIECZENSTWA.md).
+
 ## Ciągła integracja (CI)
 
 - **Narzędzie:** GitHub Actions
