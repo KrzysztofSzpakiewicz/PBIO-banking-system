@@ -10,6 +10,7 @@
  * Podatności deweloperskie poniżej progu są wypisywane, ale nie przerywają skanu.
  * Kod wyjścia: 0 – w normie, 1 – przekroczony próg, 2 – błąd uruchomienia npm audit.
  */
+import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,16 +19,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PROJECTS = ["server", "client", "admin"];
 const LEVELS = ["info", "low", "moderate", "high", "critical"];
 const THRESHOLD = { produkcyjne: "moderate", deweloperskie: "high" };
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+// Bez powłoki (shell): npm uruchamiamy przez Node.js i jego skrypt npm-cli.js. Ścieżkę podaje npm
+// w zmiennej npm_execpath (przy `npm run`); poza npm szukamy go obok node.exe (Windows) lub używamy `npm`.
+const npmCli =
+  process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+const [npm, npmPrefix] = existsSync(npmCli) ? [process.execPath, [npmCli]] : ["npm", []];
 const fullReport = process.argv.includes("--report");
 
 function audit(project, omitDev) {
   const args = ["audit", "--json", ...(omitDev ? ["--omit=dev"] : [])];
-  const { stdout, error, status } = spawnSync(npm, args, {
+  const { stdout, error, status } = spawnSync(npm, [...npmPrefix, ...args], {
     cwd: path.join(ROOT, project),
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-    shell: process.platform === "win32",
   });
   let json;
   try {
