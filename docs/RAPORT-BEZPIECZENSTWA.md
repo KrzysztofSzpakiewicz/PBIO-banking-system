@@ -21,6 +21,22 @@ Numery linii dotyczą kodu przed poprawkami. Identyfikatory podano bez wspólneg
 
 Wyciszone zgłoszenia można wyświetlić poleceniem `npm run security:lint -- --disable-nosem` – pokazuje ono dokładnie zgłoszenia 6 i 7.
 
-## 2. Skanowanie zależności (SCA)
+## 2. Skanowanie zależności (SCA, `npm audit`)
 
-Do uzupełnienia w ramach #32, #34 i #37.
+| | |
+|---|---|
+| **Data** | 20.12.2026 (pierwotny skan: `develop`, 17.12.2026) |
+| **Narzędzie** | `npm audit` (npm 11, Node.js 24) |
+| **Polecenie** | `npm run security:sca` |
+| **Przed poprawkami** | `server`: 0; `client` i `admin`: po 9 (1 krytyczna, 8 średnich) – [pełny wynik](security/npm-audit-przed-poprawkami.txt) |
+| **Po poprawkach** | 0 podatności w `server`, `client` i `admin` |
+
+Wszystkie zgłoszenia dotyczą `client` i `admin` (identyczne w obu). Poprawka: `npm audit fix` (zmiana tylko w `package-lock.json`, bez zmiany zakresów w `package.json`).
+
+| Nr | Narzędzie | Identyfikator | Miejsce | Opis ryzyka | Decyzja | Weryfikacja |
+|---|---|---|---|---|---|---|
+| 8 | npm audit | GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (krytyczna) | `cross-spawn` 7.0.0–7.1.0 (zależność deweloperska) w `client`, `admin` | Wstrzyknięcie polecenia lub argumentu przy uruchamianiu procesów na Windowsie. Pakiet jest tylko w narzędziach deweloperskich, więc nie trafia do obrazów produkcyjnych, ale dotyczy komputerów programistów. | **Aktualizacja biblioteki** do wersji spoza zakresu podatnego | Ponowny `npm audit`: 0 podatności |
+| 9 | npm audit | GHSA-rfgr-cjwv-66j6 (średnia) | `semver` (także produkcyjnie, przez `sharp` w Next.js) w `client`, `admin` | Atak typu ReDoS: specjalnie przygotowany ciąg wersji może obciążyć procesor. | **Aktualizacja biblioteki** do `semver` 7.8.6 | Ponowny `npm audit` (także `--omit=dev`): 0 podatności |
+| 10–16 | npm audit | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 (średnia) | `minimatch` 7.0.0–11.0.7 oraz zależne `@typescript-eslint/*` i `typescript-eslint` (zależności deweloperskie) w `client`, `admin` | Odmowa usługi przez nadmierne zużycie zasobów przy wzorcach glob oraz niepoprawne wyniki `minimatch.escape()`. Tylko narzędzia lintera. | **Aktualizacja biblioteki** (`minimatch` 11.0.19 i zgodne wersje `typescript-eslint`) | Ponowny `npm audit`: 0 podatności; `npm run lint`, `tsc --noEmit`, `npm run build` i `npm test` przechodzą |
+
+Weryfikacja ciągła: `npm run security:sca` kończy się kodem 0, a od #36 uruchamia się w CI.
