@@ -100,6 +100,9 @@ uprawnień administratora użyj `sudo docker compose ...`. Gdy któraś usługa 
 | `server/migrations/` | migracje SQL schematu bazy (wykonywane automatycznie przy starcie API) |
 | `server/test/`, `client/test/` | testy jednostkowe, integracyjne i scenariusze bezpieczeństwa (sekcja *Testy*) |
 | `docs/RAPORT-TESTOW.md` | raport z wynikami testów |
+| `docs/RAPORT-BEZPIECZENSTWA.md` | raport z kontroli bezpieczeństwa |
+| `requirements-security.txt` | narzędzia do kontroli bezpieczeństwa z wersjami |
+| `scripts/security-lint.mjs`, `scripts/sca-audit.mjs` | uruchamianie lintera bezpieczeństwa i skanowania zależności |
 | `test/setup.mjs`, `package.json` | wspólna konfiguracja i skrypty testów (jednostkowych i integracyjnych) |
 | `db/init/` | skrypty inicjalizujące bazę danych (role i uprawnienia) |
 | `docker-compose.yml` | PostgreSQL, API, klient i panel administratora |
@@ -286,9 +289,31 @@ Do `npm test` wystarczą zależności z `npm ci --prefix server` (sekcja *Instal
 | Skanowanie zależności (SCA) | `npm audit` (część npm) | `npm run security:sca` | zależności `server`, `client` i `admin` (`package-lock.json`) |
 | Obie kontrole | | `npm run security` | |
 
-Semgrep instaluje się poleceniem `pip install -r requirements-security.txt`. Skan SCA nie wymaga dodatkowych narzędzi, ale wymaga internetu (baza podatności npm).
+### Uruchomienie analiz
 
-**Próg SCA:** skan kończy się błędem (kod wyjścia 1), gdy znajdzie podatność w zależnościach produkcyjnych o poziomie od `moderate` lub w deweloperskich od `high`. Zależności produkcyjne trafiają do obrazów Dockera, dlatego próg jest dla nich niższy. Opcja `-- --report` wypisuje także podatności poniżej progu. Wyniki i decyzje: [docs/RAPORT-BEZPIECZENSTWA.md](docs/RAPORT-BEZPIECZENSTWA.md).
+Potrzebne są Node.js z npm, Python ≥ 3.10, git i internet (reguły Semgrepa i baza podatności npm). W katalogu głównym repozytorium:
+
+```bash
+python -m pip install -r requirements-security.txt   # jednorazowo: Semgrep
+npm run security                                     # obie kontrole
+```
+
+Każdą kontrolę można też uruchomić osobno poleceniem z tabeli. Skan SCA nie wymaga instalowania Semgrepa ani zależności projektu. Kod wyjścia `0` oznacza brak problemów, `1` – znalezione problemy, inny – błąd uruchomienia.
+
+### Co jest analizowane
+
+- **Semgrep** skanuje pliki śledzone przez git: kod JavaScript i TypeScript (`server`, `client`, `admin`, skrypty i testy), skrypty Bash, `Dockerfile`, `docker-compose.yml` i workflow GitHub Actions. Szuka niebezpiecznych konstrukcji (np. SQL injection, `eval`), błędów konfiguracji i sekretów zapisanych w kodzie. Używa oficjalnych reguł `semgrep-rules` w wersji przypiętej w `scripts/security-lint.mjs`. Pominięte katalogi są w `.semgrepignore`.
+- **`npm audit`** porównuje wersje bibliotek z `package-lock.json` (bezpośrednich i pośrednich, produkcyjnych i deweloperskich) z bazą znanych podatności.
+
+**Próg SCA:** skan kończy się błędem (kod wyjścia 1), gdy znajdzie podatność w zależnościach produkcyjnych o poziomie od `moderate` lub w deweloperskich od `high`. Zależności produkcyjne trafiają do obrazów Dockera, dlatego próg jest dla nich niższy. Opcja `-- --report` wypisuje także podatności poniżej progu.
+
+### Kiedy kontrole działają w CI
+
+Obie kontrole uruchamia zadanie `security` w GitHub Actions przy każdym `push` i `pull_request` (dla wszystkich gałęzi) oraz po ręcznym uruchomieniu (`workflow_dispatch`). Zgłoszenie Semgrepa lub przekroczenie progu SCA kończy potok błędem. Szczegóły: sekcja *Ciągła integracja (CI)*.
+
+### Wyniki
+
+Pełna lista zgłoszeń, decyzji i uzasadnień wyciszeń: [docs/RAPORT-BEZPIECZENSTWA.md](docs/RAPORT-BEZPIECZENSTWA.md). Stan na 26.12.2026: 0 zgłoszeń Semgrepa i 0 podatności w zależnościach. Fałszywe alarmy wycisza się pojedynczo (`nosemgrep` z identyfikatorem reguły) i uzasadnia w raporcie.
 
 ## Ciągła integracja (CI)
 
@@ -370,7 +395,7 @@ Ostatnie uruchomienie: 25.11.2026, `npm run test:all`, Node.js 24, PostgreSQL 17
 | Testy integracyjne | 5 | 7 | ✅ 7/7 |
 | **Razem** | | **26** | **✅ 26/26**, 0 znanych błędów (`todo`) |
 
-Czas: `npm test` ≈ 0,2 s, `npm run test:integration:run` ≈ 0,9 s. Obie aplikacje Next.js przechodzą też `npm run lint` i `npm run build`, a `npm audit` nie zgłasza podatności.
+Czas: `npm test` ≈ 0,2 s, `npm run test:integration:run` ≈ 0,9 s. Obie aplikacje Next.js przechodzą też `npm run lint` i `npm run build`. Podatności zależności sprawdza osobna kontrola (sekcja *Kontrola bezpieczeństwa*).
 
 **Błędy wykryte przez testy i poprawione** (szczegóły w raporcie, sekcja 3):
 
