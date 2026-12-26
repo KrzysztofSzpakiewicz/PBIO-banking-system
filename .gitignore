@@ -1,0 +1,21 @@
+# Zależności i wygenerowane pliki
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+.semgrep-rules/
+
+# Lokalne zmienne i sekrety
+.env
+.env.*
+!.env.example
+
+# Logi i pliki systemowe
+*.log
+.DS_Store
+Thumbs.db
+
+# Materiały z zajęć (nie są częścią projektu)
+Etap*projektu*.pdf
